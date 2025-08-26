@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""
+PyR - Python Runner for Cross-Platform Scripts
+
+A convenient cross-platform launcher for Python scripts that auto-discovers
+scripts in the current project's scripts directory:
+
+  pyr build                  →  python -m scripts.build
+  pyr test --unit            →  python -m scripts.test --unit  
+  pyr docker start           →  python -m scripts.docker start
+
+Usage:
+  pyr <script_name> [args...]
+  pyr --help
+  pyr --list
+  pyr --scan
+"""
+
+import sys
+import subprocess
+import os
+from pathlib import Path
+import importlib.util
+
+def discover_scripts():
+    """Auto-discover Python scripts in the scripts directory."""
+    scripts_dir = Path.cwd() / 'scripts'
+    available_scripts = {}
+    aliases = {}
+    
+    if not scripts_dir.exists():
+        return available_scripts, aliases
+    
+    for script_file in scripts_dir.glob('*.py'):
+        if script_file.name == '__init__.py':
+            continue
+            
+        script_name = script_file.stem
+        
+        # Try to read docstring for description
+        try:
+            spec = importlib.util.spec_from_file_location(script_name, script_file)
+            if spec and spec.loader:
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                desc = getattr(module, '__doc__', '').split('\n')[0] if hasattr(module, '__doc__') and module.__doc__ else 'No description'
+                available_scripts[script_name] = desc.strip()
+        except:
+            available_scripts[script_name] = 'Python script'
+    
+    return available_scripts, aliases
+
+def show_help():
+    """Show help message with available scripts and usage."""
+    available_scripts, aliases = discover_scripts()
+    
+    print("PyR - Python Runner for Cross-Platform Scripts")
+    print()
+    print("Usage:")
+    print("  pyr <script_name> [args...]")
+    print("  pyr --help")
+    print("  pyr --list") 
+    print("  pyr --scan")
+    print()
+    
+    if available_scripts:
+        print("Available scripts:")
+        for script, desc in available_scripts.items():
+            print(f"  {script:<20} - {desc}")
+        print()
+        if aliases:
+            print("Aliases:")
+            for alias, script in aliases.items():
+                print(f"  {alias:<20} → {script}")
+            print()
+    else:
+        print("No scripts found in ./scripts/ directory")
+        print("Create a ./scripts/ directory and add Python scripts to get started")
+        print()
+    
+    print("Examples:")
+    print("  pyr build")
+    print("  pyr test --unit")
+    print("  pyr docker start")
+
+def list_scripts():
+    """List available scripts."""
+    available_scripts, aliases = discover_scripts()
+    
+    if available_scripts:
+        print("Available scripts:")
+        for script in available_scripts.keys():
+            print(f"  {script}")
+        if aliases:
+            print()
+            print("Aliases:")
+            for alias, script in aliases.items():
+                print(f"  {alias} → {script}")
+    else:
+        print("No scripts found in ./scripts/ directory")
+
+def scan_directory():
+    """Scan and show scripts directory structure."""
+    scripts_dir = Path.cwd() / 'scripts'
+    
+    print(f"Scanning: {scripts_dir}")
+    
+    if not scripts_dir.exists():
+        print("Scripts directory does not exist")
+        return
+    
+    print("Found files:")
+    for item in scripts_dir.iterdir():
+        if item.is_file():
+            print(f"  📄 {item.name}")
+        elif item.is_dir():
+            print(f"  📁 {item.name}/")
+    
+    available_scripts, _ = discover_scripts()
+    print(f"\nDiscovered {len(available_scripts)} executable scripts")
+
+def main():
+    """Main entry point."""
+    if len(sys.argv) < 2:
+        show_help()
+        sys.exit(0)
+    
+    arg = sys.argv[1]
+    
+    # Handle special flags
+    if arg in ['--help', '-h', 'help']:
+        show_help()
+        sys.exit(0)
+    elif arg in ['--list', '-l', 'list']:
+        list_scripts()
+        sys.exit(0)
+    elif arg in ['--scan', '-s', 'scan']:
+        scan_directory()
+        sys.exit(0)
+    
+    # Discover available scripts
+    available_scripts, aliases = discover_scripts()
+    
+    # Resolve aliases
+    script_name = aliases.get(arg, arg)
+    
+    # Validate script name
+    if script_name not in available_scripts:
+        print(f"Error: Unknown script '{arg}'")
+        print()
+        if available_scripts:
+            print("Available scripts:")
+            for script in available_scripts.keys():
+                print(f"  {script}")
+        else:
+            print("No scripts found in ./scripts/ directory")
+            print("Create a ./scripts/ directory and add Python scripts")
+        print()
+        print("Use 'pyr --help' for more information.")
+        sys.exit(1)
+    
+    # Check if scripts directory exists
+    scripts_dir = Path.cwd() / 'scripts'
+    if not scripts_dir.exists():
+        print("Error: ./scripts/ directory not found")
+        print("Create a ./scripts/ directory and add Python scripts")
+        sys.exit(1)
+    
+    # Build the python -m command
+    cmd = [sys.executable, '-m', f'scripts.{script_name}'] + sys.argv[2:]
+    
+    # Execute the command
+    try:
+        result = subprocess.run(cmd)
+        sys.exit(result.returncode)
+    except KeyboardInterrupt:
+        # Handle Ctrl+C gracefully
+        print("\nInterrupted")
+        sys.exit(130)
+    except FileNotFoundError:
+        print(f"Error: Script 'scripts.{script_name}' not found or not executable")
+        sys.exit(1)
+    except Exception as e:
+        print(f"Error running script: {e}")
+        sys.exit(1)
+
+if __name__ == '__main__':
+    main()
