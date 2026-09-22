@@ -1,5 +1,8 @@
 # PyR - Python Runner for Cross-Platform Scripts
 
+📖 [Docs & diagrams](https://cschladetsch.github.io/pyr-scripts/)
+
+
 A lightweight, cross-platform script runner that auto-discovers Python scripts in your project and provides a convenient CLI interface.
 
 ## Features

@@ -1,0 +1,4 @@
+title: PyR
+description: A lightweight, cross-platform script runner that auto-discovers Python scripts in your project and provides a convenient CLI interface. Zero configuration - drop it in a project and go.
+theme: null
+markdown: kramdown
